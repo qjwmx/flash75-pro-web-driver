@@ -22,19 +22,18 @@ export const ProtocolDebugger: React.FC = () => {
           <div className="flex items-center gap-2">
             <Terminal className="h-4 w-4 text-violet-400" />
             <span className="text-xs font-semibold text-white">
-              WebHID 协议诊断与报文收发台
+              设备通信日志与调试
             </span>
             {deviceInfo && (
-              <span className="rounded bg-[#262626] px-2 py-0.5 font-mono text-[11px] text-neutral-400">
-                UsagePage 0x{deviceInfo.usagePage.toString(16)} · Usage 0x
-                {deviceInfo.usage.toString(16)} · {deviceInfo.reportSize}B
+              <span className="rounded bg-[#262626] px-2 py-0.5 text-[11px] text-neutral-400">
+                {deviceInfo.productName}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-neutral-400">ReportID 0x</span>
+              <span className="text-[11px] text-neutral-400">通道</span>
               <input
                 value={reportIdHex}
                 onChange={(e) => setReportIdHex(e.target.value)}
@@ -43,7 +42,7 @@ export const ProtocolDebugger: React.FC = () => {
               <input
                 value={rawHex}
                 onChange={(e) => setRawHex(e.target.value)}
-                placeholder="输入十六进制报文，如 AA 55 01 00"
+                placeholder="输入十六进制指令"
                 className="w-60 sm:w-80 rounded border border-white/15 bg-[#222222] px-2 py-1 font-mono text-xs text-white focus:border-[#c0df16] focus:outline-none"
               />
               <button
@@ -74,7 +73,7 @@ export const ProtocolDebugger: React.FC = () => {
         <div className="h-44 overflow-y-auto rounded-lg border border-white/10 bg-black/60 p-2 font-mono text-[11px]">
           {logs.length === 0 ? (
             <div className="flex h-full items-center justify-center text-neutral-500">
-              暂无 HID 通信日志。连接实体键盘或启用模拟模式后，所有 64 字节收发报文会实时记录在此。
+              暂无设备通信记录。连接实体键盘或启用演示模式后，收发记录将实时显示在此处。
             </div>
           ) : (
             <div className="space-y-1">

@@ -40,13 +40,6 @@ export const TopBar: React.FC = () => {
               {activeProfile.performance.pollingRate}Hz
             </span>
           </div>
-
-          {deviceInfo && (
-            <span className="hidden xl:inline font-mono text-[11px] text-neutral-500">
-              VID 0x{deviceInfo.vendorId.toString(16).padStart(4, '0')} · PID 0x
-              {deviceInfo.productId.toString(16).padStart(4, '0')}
-            </span>
-          )}
         </div>
 
         {/* 中间板载配置 Profile 切换 */}
@@ -114,7 +107,7 @@ export const TopBar: React.FC = () => {
                 ) : (
                   <Plug className="h-3.5 w-3.5 text-emerald-400" />
                 )}
-                {connectionMode === 'webhid' ? 'WebHID 已连接' : '演示模式'}
+                {connectionMode === 'webhid' ? '键盘已连接' : '演示模式'}
               </span>
               <button
                 onClick={() => disconnect()}

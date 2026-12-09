@@ -32,7 +32,7 @@ export const KeymapPanel: React.FC = () => {
                 layer === 0 ? 'bg-[#c0df16] text-black' : 'text-neutral-400 hover:text-white'
               }`}
             >
-              主层 (Layer 0)
+              主按键层
             </button>
             <button
               onClick={() => setLayer(1)}

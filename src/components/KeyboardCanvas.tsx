@@ -280,12 +280,12 @@ export const KeyboardCanvas: React.FC = () => {
           {/* 铭牌状态行 */}
           <div className="mb-2.5 flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] font-bold tracking-[0.25em] text-neutral-300">
-                VGN · FLASH 75 HE PRO
+              <span className="text-[11px] font-bold tracking-[0.18em] text-neutral-300">
+                VGN · 闪电75 HE Pro
               </span>
               <span className="h-1 w-1 rounded-full bg-[#c0df16]" />
-              <span className="font-mono text-[10px] text-neutral-500">
-                81 KEYS · MAGNETIC HALL EFFECT
+              <span className="text-[10px] text-neutral-500">
+                81 键磁轴机械键盘
               </span>
             </div>
             <div className="flex items-center gap-3 font-mono text-[10px] text-neutral-500">

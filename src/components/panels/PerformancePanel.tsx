@@ -26,7 +26,7 @@ export const PerformancePanel: React.FC = () => {
       <div className="rounded-xl border border-white/10 bg-[#1a1a1a] p-4 lg:col-span-7">
         <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
           <Gauge className="h-4 w-4 text-[#c0df16]" />
-          USB 轮询率 (Polling Rate)
+          USB 回报率
         </h3>
         <p className="mb-3 text-xs text-neutral-400">
           VGN 闪电75 HE Pro 原生支持最高 8000Hz 有线轮询率，理论扫描延迟低至 0.125ms

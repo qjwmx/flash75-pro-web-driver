@@ -88,12 +88,12 @@ export const MagneticPanel: React.FC = () => {
                   ? `${primaryKey?.label ?? ''} 键`
                   : `${selectedKeyIds.length} 个选中按键`}
               </strong>
-              <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-neutral-300">
+              <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-neutral-300">
                 {cfg.touchMode === 'global'
-                  ? '全局触发 (Mode 0)'
+                  ? '全局触发'
                   : cfg.touchMode === 'single'
-                  ? '单键触发 (Mode 1)'
-                  : 'RT 快速触发 (Mode 2)'}
+                  ? '单键触发'
+                  : '快速触发'}
               </span>
             </div>
 
@@ -173,7 +173,7 @@ export const MagneticPanel: React.FC = () => {
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                   <Globe className="h-4 w-4 text-[#c0df16]" />
-                  全局触发行程 (Global Actuation)
+                  全局触发行程
                 </h3>
                 <p className="text-xs text-neutral-400">
                   对所有处于「全局触发」模式的按键统一生效，即改即写
@@ -221,7 +221,7 @@ export const MagneticPanel: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
               <div className="rounded-lg border border-white/10 bg-[#222222] p-3">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-neutral-300">全局按下死区 (Press Deadzone)</span>
+                  <span className="text-neutral-300">全局按下死区</span>
                   <span className="font-mono text-amber-300">{globalCfg.pressDead.toFixed(3)} mm</span>
                 </div>
                 <input
@@ -237,7 +237,7 @@ export const MagneticPanel: React.FC = () => {
 
               <div className="rounded-lg border border-white/10 bg-[#222222] p-3">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="text-neutral-300">全局抬起死区 (Release Deadzone)</span>
+                  <span className="text-neutral-300">全局抬起死区</span>
                   <span className="font-mono text-amber-300">{globalCfg.releaseDead.toFixed(3)} mm</span>
                 </div>
                 <input
@@ -263,7 +263,7 @@ export const MagneticPanel: React.FC = () => {
                 <div>
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                     <Gauge className="h-4 w-4 text-[#c0df16]" />
-                    {cfg.touchMode === 'rt' ? '首次触发行程 (Initial Actuation)' : '单键触发行程 (Single Travel)'}
+                    {cfg.touchMode === 'rt' ? '首次触发行程' : '单键触发行程'}
                   </h3>
                   <p className="text-xs text-neutral-400">
                     支持 0.100mm – 3.800mm（当前精度步进 {step}mm）
@@ -316,7 +316,7 @@ export const MagneticPanel: React.FC = () => {
                   <div>
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                       <Sparkles className="h-4 w-4 text-[#c0df16]" />
-                      Rapid Trigger 快速触发灵敏度
+                      快速触发 (RT) 灵敏度
                     </h3>
                     <p className="text-xs text-neutral-400">
                       按下达到 RT 按下灵敏度立即触发，抬起达到 RT 抬起灵敏度瞬间断触

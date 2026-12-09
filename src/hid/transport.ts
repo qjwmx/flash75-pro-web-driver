@@ -48,16 +48,16 @@ export class MockHidTransport implements IKeyboardTransport {
   async connect(): Promise<DeviceInfo> {
     this.connected = true;
     this.info = {
-      productName: 'VGN Flash 75 HE Pro (虚拟演示设备)',
-      vendorId: 0x3554,
-      productId: 0x7501,
-      firmwareVersion: 'v2.4.8-HE-PRO',
-      protocolVersion: '64B-HID-v1',
-      usagePage: 0xff60,
-      usage: 0x0061,
+      productName: 'VGN 闪电75 HE Pro（演示设备）',
+      vendorId: 0x25aa,
+      productId: 0x1001,
+      firmwareVersion: 'v2.4.8',
+      protocolVersion: '标准通信',
+      usagePage: 0xffa0,
+      usage: 0x0001,
       reportSize: DEVICE_SPEC.reportSize,
     };
-    this.onLog('INFO', '已连接到虚拟 VGN 闪电75 HE Pro（支持离线调参、模拟行程测试与协议预览）');
+    this.onLog('INFO', '已进入 VGN 闪电75 HE Pro 演示模式');
     return this.info;
   }
 
@@ -69,9 +69,9 @@ export class MockHidTransport implements IKeyboardTransport {
 
   async sendPacket(packet: Uint8Array, summary: string): Promise<Uint8Array | null> {
     if (!this.connected) return null;
-    this.onLog('TX', `[MOCK] ${summary}`, bytesToHex(packet.slice(0, 20)) + ' ...');
+    this.onLog('TX', `演示发送：${summary}`, bytesToHex(packet.slice(0, 20)) + ' ...');
 
-    // 构造模拟 Sparklink ACK 回包
+    // 构造模拟回包
     await new Promise((r) => setTimeout(r, 12));
     const ack = new Uint8Array(DEVICE_SPEC.reportSize);
     ack[0] = 0x5c;
@@ -79,7 +79,7 @@ export class MockHidTransport implements IKeyboardTransport {
     ack[2] = packet[2];
     ack[3] = computeSparklinkChecksum(1, packet[2], [0]);
     ack[4] = 0x00;
-    this.onLog('RX', `[MOCK ACK] ${summary}`, bytesToHex(ack.slice(0, 12)) + ' ...');
+    this.onLog('RX', `演示响应：${summary}`, bytesToHex(ack.slice(0, 12)) + ' ...');
     return ack;
   }
 
@@ -168,7 +168,7 @@ export class WebHidTransport implements IKeyboardTransport {
           { usagePage: 0xffb0, usage: 1 },
         ];
 
-    this.onLog('INFO', '正在请求浏览器 WebHID 设备授权 (优先匹配 VGN Flash75 0x25AA:0x1001 UsagePage 0xFFA0)...');
+    this.onLog('INFO', '正在请求浏览器连接键盘设备...');
     let devices = await navigator.hid.requestDevice({ filters });
     if (!devices.length) {
       // 若用户设备 PID 不同，回退到全设备选择
@@ -216,14 +216,7 @@ export class WebHidTransport implements IKeyboardTransport {
       reportSize: DEVICE_SPEC.reportSize,
     };
 
-    this.onLog(
-      'INFO',
-      `已连接实体设备: ${this.info.productName} | VID=0x${chosen.vendorId
-        .toString(16)
-        .padStart(4, '0')} PID=0x${chosen.productId
-        .toString(16)
-        .padStart(4, '0')} | UsagePage=0x${this.info.usagePage.toString(16)} | ReportId=0x${this.reportId.toString(16)}`
-    );
+    this.onLog('INFO', `已连接实体键盘：${this.info.productName}`);
 
     return this.info;
   }

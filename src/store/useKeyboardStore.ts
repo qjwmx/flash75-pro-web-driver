@@ -514,11 +514,11 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
         });
         await transport.sendPacket(encodeGetDeviceInfo(), '握手探测：读取固件信息');
 
-        // 自动执行官方 defKey() 读取真机 6x21 物理矩阵，确保键名/hidCode/(row,col) 与官方 100% 一致
+        // 自动读取真机 6x21 物理键位矩阵
         const [r01, r23, r45] = [
-          await transport.sendPacket(encodeDefKey(0, 1), '读取真机键位矩阵 Row 0-1 (DEFKEY)'),
-          await transport.sendPacket(encodeDefKey(2, 3), '读取真机键位矩阵 Row 2-3 (DEFKEY)'),
-          await transport.sendPacket(encodeDefKey(4, 5), '读取真机键位矩阵 Row 4-5 (DEFKEY)'),
+          await transport.sendPacket(encodeDefKey(0, 1), '同步键盘第 1–2 行键位'),
+          await transport.sendPacket(encodeDefKey(2, 3), '同步键盘第 3–4 行键位'),
+          await transport.sendPacket(encodeDefKey(4, 5), '同步键盘第 5–6 行键位'),
         ];
         const rowBuckets: { keyValue: number; row: number; col: number }[][] = [[], [], [], [], [], []];
         for (const resp of [r01, r23, r45]) {
@@ -634,7 +634,7 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       if (patch.topDeadSwitch !== undefined) {
         activeTransport?.sendPacket(
           encodeTopDeadSwitch(nextGlobal.topDeadSwitch),
-          `星闪顶部 0 死区开关: ${nextGlobal.topDeadSwitch ? '开启' : '关闭'}`
+          `顶部 0 死区极限模式：${nextGlobal.topDeadSwitch ? '开启' : '关闭'}`
         );
       }
       if (
@@ -644,7 +644,7 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       ) {
         activeTransport?.sendPacket(
           encodeSetGlobalMagnetic(nextGlobal),
-          `写入星闪全局行程 KB2_CMD_DB (${nextGlobal.actuation.toFixed(3)}mm / 按下死区 ${nextGlobal.pressDead.toFixed(3)}mm / 抬起死区 ${nextGlobal.releaseDead.toFixed(3)}mm)`
+          `更新全局触发参数（行程 ${nextGlobal.actuation.toFixed(3)}mm / 按下死区 ${nextGlobal.pressDead.toFixed(3)}mm / 抬起死区 ${nextGlobal.releaseDead.toFixed(3)}mm）`
         );
       }
     },
@@ -776,7 +776,7 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       set({ isCalibrating: true, calibratedKeyIds: [], calibrationElapsedSec: 0 });
       await activeTransport?.sendPacket(
         encodeCalibration('start'),
-        '星闪校准开始 (ORDER_TYPE_START_CALIBRATION=12)：请依次将按键按到底 (>3.0mm)'
+        '开始全键霍尔传感器校准：请依次将按键按至触底'
       );
 
       calibrationTimerId = window.setInterval(() => {
@@ -849,16 +849,16 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       const doneCount = get().calibratedKeyIds.length;
       await activeTransport?.sendPacket(
         encodeCalibration('finish'),
-        `星闪校准结束并保存 (ORDER_TYPE_CLOSE_CALIBRATION=13 · 已校准 ${doneCount}/81 键)`
+        `完成全键校准并保存（本次校准 ${doneCount}/81 键）`
       );
       set({ isCalibrating: false });
-      pushLog('INFO', `星闪霍尔传感器校准已保存（本次完成 ${doneCount}/81 键）`);
+      pushLog('INFO', `全键霍尔传感器校准已保存（本次完成 ${doneCount}/81 键）`);
     },
 
     clearCalibrationData: async () => {
       await activeTransport?.sendPacket(
         encodeClearCalibration(),
-        '清除键盘板载霍尔校准数据 (ORDER_TYPE_CLEAR_CALIBRATION_DATA=4)'
+        '重置板载霍尔校准基准'
       );
       set({ calibratedKeyIds: [] });
       pushLog('INFO', '已清除板载校准记录，可重新开始全键或单键校准');
@@ -985,11 +985,9 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
         `Mode ${nextLighting.mode}`;
       activeTransport?.sendPacket(
         encodeSetLighting(activeProfileIndex, nextLighting),
-        `写入星闪 RGB: ${modeName} (mode=${nextLighting.mode}, 亮度=${Math.round(
-          (nextLighting.brightness / 100) * 4
-        )}/4, 速度=${Math.round((nextLighting.speed / 100) * 4)}/4${
-          nextLighting.chroma ? ', 幻彩' : ''
-        })`
+        `更新灯光：${modeName}（亮度 ${nextLighting.brightness}% / 速度 ${nextLighting.speed}%${
+          nextLighting.chroma ? ' / 幻彩' : ''
+        }）`
       );
     },
 
@@ -1005,7 +1003,7 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       const curLight = get().profiles[activeProfileIndex].lighting;
       await activeTransport?.sendPacket(
         encodeSetLighting(activeProfileIndex, { ...curLight, mode: 21, brightness: Math.max(50, curLight.brightness) }),
-        '开启音乐律动：切换硬件至逐键实时 RGB 接收模式 (Mode 21)'
+        '开启音乐律动：准备实时动态灯光同步'
       );
 
       try {

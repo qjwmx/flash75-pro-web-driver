@@ -78,8 +78,8 @@ export const LightingPanel: React.FC = () => {
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#c0df16]" />
             <h3 className="text-sm font-semibold text-white">全景灯效库 ({SPARKLINK_LIGHT_MODES.length} 种)</h3>
-            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#c0df16]">
-              Mode {lighting.mode}
+            <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] text-[#c0df16]">
+              当前：{activeModeDef.name}
             </span>
           </div>
 
@@ -120,13 +120,6 @@ export const LightingPanel: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold truncate">{m.name}</span>
-                  <span
-                    className={`font-mono text-[9px] ${
-                      active ? 'text-[#c0df16]' : 'text-neutral-500'
-                    }`}
-                  >
-                    {m.value >= 0 ? `#${m.value}` : 'OFF'}
-                  </span>
                 </div>
                 <span className="mt-1 text-[10px] text-neutral-500">
                   {m.category === 'reactive'
@@ -170,8 +163,8 @@ export const LightingPanel: React.FC = () => {
                 停止律动
               </button>
             ) : (
-              <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-neutral-400">
-                16-Band FFT
+              <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] text-neutral-400">
+                实时频谱
               </span>
             )}
           </div>

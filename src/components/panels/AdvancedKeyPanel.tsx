@@ -51,7 +51,7 @@ export const AdvancedKeyPanel: React.FC = () => {
       {/* 子模式切换 */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'socd', label: 'SOCD 急停 (Snap Tap)', desc: 'FPS 反向急停' },
+          { id: 'socd', label: 'SOCD 急停', desc: 'FPS 反向急停' },
           { id: 'dks', label: 'DKS 动态键程', desc: '单键4段触发' },
           { id: 'mt', label: 'MT 长短按复用', desc: '轻按/长按双功能' },
           { id: 'tgl', label: 'TGL 切换开关', desc: '按一次保持常按' },
@@ -90,7 +90,7 @@ export const AdvancedKeyPanel: React.FC = () => {
                   >
                     {FLASH75_HE_PRO_KEYS.map((k) => (
                       <option key={k.id} value={k.id}>
-                        {k.label} (#{k.id})
+                        {k.label}
                       </option>
                     ))}
                   </select>
@@ -104,7 +104,7 @@ export const AdvancedKeyPanel: React.FC = () => {
                   >
                     {FLASH75_HE_PRO_KEYS.map((k) => (
                       <option key={k.id} value={k.id}>
-                        {k.label} (#{k.id})
+                        {k.label}
                       </option>
                     ))}
                   </select>

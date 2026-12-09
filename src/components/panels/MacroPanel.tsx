@@ -180,9 +180,9 @@ export const MacroPanel: React.FC = () => {
                     }
                     className="rounded border border-white/15 bg-[#0e0e0e] px-1.5 py-0.5 text-[11px] text-neutral-300"
                   >
-                    <option value="tap">点击 (Tap)</option>
-                    <option value="down">按下 (Down)</option>
-                    <option value="up">抬起 (Up)</option>
+                    <option value="tap">单次点击</option>
+                    <option value="down">按下</option>
+                    <option value="up">抬起</option>
                   </select>
                 </div>
 

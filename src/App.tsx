@@ -93,11 +93,11 @@ export default function App() {
             <div className="hidden lg:block">
               <div className="flex items-center gap-1.5">
                 <span className="text-sm font-extrabold tracking-wide text-white">VGN HUB</span>
-                <span className="rounded bg-white/10 px-1 py-0.5 font-mono text-[9px] text-[#c0df16]">
-                  WEB
+                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-[#c0df16]">
+                  网页版
                 </span>
               </div>
-              <div className="text-[10px] text-neutral-500">FLASH 75 HE PRO</div>
+              <div className="text-[10px] text-neutral-500">闪电75 HE Pro</div>
             </div>
           </div>
 
@@ -167,7 +167,7 @@ export default function App() {
           </div>
           <button
             onClick={() => setDebuggerOpen(!debuggerOpen)}
-            title="HID 协议诊断台"
+            title="通信日志"
             className={`flex w-full items-center justify-center gap-2 rounded-lg border py-2 text-[11px] font-medium transition lg:justify-start lg:px-3 ${
               debuggerOpen
                 ? 'border-[#c0df16]/60 bg-[#c0df16]/15 text-[#c0df16]'
@@ -175,7 +175,7 @@ export default function App() {
             }`}
           >
             <Terminal className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden lg:inline">HID 协议诊断台</span>
+            <span className="hidden lg:inline">通信日志</span>
           </button>
         </div>
       </aside>
