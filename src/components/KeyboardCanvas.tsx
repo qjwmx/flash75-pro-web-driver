@@ -193,7 +193,7 @@ export const KeyboardCanvas: React.FC = () => {
           <div className="flex items-center gap-2 text-[#c0df16] font-semibold">
             <span className="h-2 w-2 rounded-full bg-[#c0df16] animate-ping" />
             <span>
-              星闪霍尔校准模式进行中 — 请依次按下需要校准的按键到底部（&gt;3.0mm 变绿即完成）
+              全键霍尔传感器校准进行中 — 请依次将按键按至触底（行程达标后自动标绿）
             </span>
           </div>
           <div className="flex items-center gap-3 font-mono text-xs text-white">

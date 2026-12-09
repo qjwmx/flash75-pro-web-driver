@@ -127,19 +127,19 @@ export const MagneticPanel: React.FC = () => {
               {
                 id: 'global' as KeyTouchMode,
                 title: '全局触发',
-                sub: '跟随全局行程 (KB2_CMD_DB)',
+                sub: '全键统一触发行程与死区',
                 icon: Globe,
               },
               {
                 id: 'single' as KeyTouchMode,
                 title: '单键触发',
-                sub: '独立行程与死区 (Layout_DB0)',
+                sub: '逐键独立触发行程与死区',
                 icon: Target,
               },
               {
                 id: 'rt' as KeyTouchMode,
                 title: 'RT 快速触发',
-                sub: '动态按下/抬起重置 (RTP/RTR)',
+                sub: '毫秒级动态触发与抬起重置',
                 icon: Sparkles,
               },
             ].map((item) => {
@@ -176,7 +176,7 @@ export const MagneticPanel: React.FC = () => {
                   全局触发行程 (Global Actuation)
                 </h3>
                 <p className="text-xs text-neutral-400">
-                  对所有处于「全局触发」模式的按键统一生效，直接写入星闪全局寄存器
+                  对所有处于「全局触发」模式的按键统一生效，即改即写
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -316,7 +316,7 @@ export const MagneticPanel: React.FC = () => {
                   <div>
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-white">
                       <Sparkles className="h-4 w-4 text-[#c0df16]" />
-                      星闪 RT 快速触发灵敏度 (Layout_RTP / Layout_RTR)
+                      Rapid Trigger 快速触发灵敏度
                     </h3>
                     <p className="text-xs text-neutral-400">
                       按下达到 RT 按下灵敏度立即触发，抬起达到 RT 抬起灵敏度瞬间断触
@@ -380,7 +380,7 @@ export const MagneticPanel: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-white/10 bg-[#1a1a1a] p-3.5">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-neutral-200">单键按下死区 (Layout_DP)</span>
+                  <span className="font-medium text-neutral-200">单键按下死区</span>
                   <span className="font-mono text-amber-300">{cfg.topDeadzone.toFixed(3)} mm</span>
                 </div>
                 <input
@@ -396,7 +396,7 @@ export const MagneticPanel: React.FC = () => {
 
               <div className="rounded-xl border border-white/10 bg-[#1a1a1a] p-3.5">
                 <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-neutral-200">单键抬起死区 (Layout_DR)</span>
+                  <span className="font-medium text-neutral-200">单键抬起死区</span>
                   <span className="font-mono text-amber-300">{cfg.bottomDeadzone.toFixed(3)} mm</span>
                 </div>
                 <input
@@ -419,7 +419,7 @@ export const MagneticPanel: React.FC = () => {
             <div>
               <div className="font-semibold text-white">顶部 0 死区极限模式</div>
               <div className="mt-0.5 text-[11px] text-neutral-400">
-                ORDER_TYPE_TOP_DEAD_SWITCH · 解除顶部防误触保护
+                解除顶部防误触保护，释放极限瞬时响应
               </div>
             </div>
             <input
@@ -434,7 +434,7 @@ export const MagneticPanel: React.FC = () => {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 font-semibold text-white">
                 <Cpu className="h-3.5 w-3.5 text-[#c0df16]" />
-                磁轴轴体曲线 (Layout_AXIS)
+                热插拔磁轴轴体匹配
               </div>
               <div className="mt-0.5 truncate text-[11px] text-neutral-400">{activeAxis.desc}</div>
             </div>
@@ -522,7 +522,7 @@ export const MagneticPanel: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold text-white">
               <ShieldAlert className="h-4 w-4 text-[#c0df16]" />
-              星闪霍尔按键校准
+              全键霍尔传感器校准
             </div>
             <span className="font-mono text-xs text-[#c0df16]">
               {calibratedKeyIds.length} / 81
@@ -540,8 +540,8 @@ export const MagneticPanel: React.FC = () => {
 
           <p className="text-[11px] text-neutral-400 leading-relaxed">
             {isCalibrating
-              ? '1. 逐个将需校准的按键完全按到底（行程 >3.0mm 键帽变绿即达标）\n2. 全部按完后点击下方「完成校准并保存」写入板载闪存。'
-              : '更换磁轴或 0.001mm 触发出现微漂时，点击开始校准，按官方星闪流程逐键按到底部重定标。'}
+              ? '1. 逐个将需校准的按键完全按至触底，行程达标后键帽自动标绿\n2. 全部完成后点击下方按钮写入板载闪存。'
+              : '更换磁轴或 0.001mm 触发出现微漂时，开启校准并逐键按至触底即可完成高精度重定标。'}
           </p>
 
           <div className="flex flex-col gap-2">
@@ -551,7 +551,7 @@ export const MagneticPanel: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#c0df16] py-2 text-xs font-bold text-black hover:bg-[#d2f028] transition shadow-vgn-glow-sm"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                开始校准 (0x0C · RM6X21 监测)
+                开始全键校准
               </button>
             ) : (
               <button
@@ -559,7 +559,7 @@ export const MagneticPanel: React.FC = () => {
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#c0df16] py-2 text-xs font-bold text-black hover:bg-[#d2f028] transition shadow-vgn-glow-sm"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                完成校准并保存 (0x0D)
+                完成校准并写入板载
               </button>
             )}
 
@@ -568,7 +568,7 @@ export const MagneticPanel: React.FC = () => {
               disabled={isCalibrating}
               className="w-full rounded-lg border border-white/15 bg-[#222222] py-1.5 text-[11px] text-neutral-400 hover:border-rose-500/40 hover:text-rose-300 disabled:opacity-40 transition"
             >
-              清除板载校准数据 (0x04)
+              重置板载校准基准
             </button>
           </div>
         </div>

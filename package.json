@@ -2,7 +2,7 @@
   "name": "vgn-flash75-he-pro-web-driver",
   "private": true,
   "version": "1.0.0",
-  "description": "VGN 闪电75 HE Pro 磁轴键盘网页驱动 (WebHID)",
+  "description": "面向 VGN 闪电75 HE Pro 磁轴键盘打造的下一代免安装网页驱动，支持 0.001mm RT 调校、全键霍尔校准、SOCD/DKS 高级键、23 种全景 RGB 与实时声学音乐律动。",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

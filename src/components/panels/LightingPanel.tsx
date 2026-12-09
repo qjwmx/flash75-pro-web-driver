@@ -77,7 +77,7 @@ export const LightingPanel: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#c0df16]" />
-            <h3 className="text-sm font-semibold text-white">星闪官方灯效 ({SPARKLINK_LIGHT_MODES.length} 种)</h3>
+            <h3 className="text-sm font-semibold text-white">全景灯效库 ({SPARKLINK_LIGHT_MODES.length} 种)</h3>
             <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#c0df16]">
               Mode {lighting.mode}
             </span>
@@ -158,7 +158,7 @@ export const LightingPanel: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-white">
               <Music className="h-4 w-4 text-[#c0df16]" />
-              真·音乐律动（实时 FFT 频谱推帧）
+              音乐律动 · 实时声学频谱
             </h3>
             {musicActive ? (
               <button
@@ -171,7 +171,7 @@ export const LightingPanel: React.FC = () => {
               </button>
             ) : (
               <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-neutral-400">
-                Mode 999 → KRGB
+                16-Band FFT
               </span>
             )}
           </div>
@@ -288,7 +288,7 @@ export const LightingPanel: React.FC = () => {
             <div className="mb-1.5 flex items-center justify-between text-xs">
               <span className="flex items-center gap-1.5 text-neutral-200">
                 <Sun className="h-3.5 w-3.5 text-[#c0df16]" />
-                背光亮度（星闪 5 档）
+                背光亮度
               </span>
               <span className="font-mono text-[#c0df16]">
                 {Math.round((lighting.brightness / 100) * 4)} / 4 档 ({lighting.brightness}%)
@@ -389,7 +389,7 @@ export const LightingPanel: React.FC = () => {
           <div className="mb-2.5 flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold text-white">
               <Palette className="h-3.5 w-3.5 text-[#c0df16]" />
-              官方 7 色槽 & 幻彩模式
+              主题色槽 & 幻彩循环
             </h3>
             <button
               type="button"
@@ -443,7 +443,7 @@ export const LightingPanel: React.FC = () => {
         <div className="rounded-xl border border-white/10 bg-[#1a1a1a] p-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-xs font-semibold text-white">
-              自定义单键 RGB（Mode 21 · KRGB）
+              单键自定义背光
             </h3>
             <button
               onClick={() => clearPerKeyColors()}
