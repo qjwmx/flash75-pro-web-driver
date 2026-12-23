@@ -93,7 +93,7 @@ export class MusicRhythmEngine {
       };
 
       this.stream = media;
-      this.setupAnalyser(new MediaStream(audioTracks));
+      await this.setupAnalyser(new MediaStream(audioTracks));
     } else if (source === 'mic') {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('当前浏览器不支持麦克风权限');
@@ -106,7 +106,7 @@ export class MusicRhythmEngine {
         },
       });
       this.stream = media;
-      this.setupAnalyser(media);
+      await this.setupAnalyser(media);
     }
 
     this.running = true;
@@ -128,9 +128,12 @@ export class MusicRhythmEngine {
     this.rafId = requestAnimationFrame(loop);
   }
 
-  private setupAnalyser(stream: MediaStream) {
+  private async setupAnalyser(stream: MediaStream) {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.audioCtx = new AudioCtx();
+    if (this.audioCtx.state === 'suspended') {
+      await this.audioCtx.resume();
+    }
     const src = this.audioCtx.createMediaStreamSource(stream);
     this.analyser = this.audioCtx.createAnalyser();
     this.analyser.fftSize = 256;

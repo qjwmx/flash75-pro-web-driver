@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Layers, Plus, Trash2, Zap } from 'lucide-react';
-import { FLASH75_HE_PRO_KEYS, KEY_BY_ID } from '../../devices/flash75HePro';
 import { useKeyboardStore } from '../../store/useKeyboardStore';
 import { SocdPriority } from '../../types/keyboard';
 
@@ -8,6 +7,7 @@ export const AdvancedKeyPanel: React.FC = () => {
   const {
     profiles,
     activeProfileIndex,
+    physicalKeys,
     selectedKeyIds,
     addOrUpdateSocd,
     removeSocd,
@@ -21,7 +21,7 @@ export const AdvancedKeyPanel: React.FC = () => {
 
   const profile = profiles[activeProfileIndex];
   const primaryId = selectedKeyIds[0] ?? 32;
-  const primaryKey = KEY_BY_ID.get(primaryId);
+  const primaryKey = physicalKeys.find((k) => k.id === primaryId);
 
   const [subTab, setSubTab] = useState<'socd' | 'dks' | 'mt' | 'tgl'>('socd');
 
@@ -45,6 +45,15 @@ export const AdvancedKeyPanel: React.FC = () => {
   // TGL 表单
   const existingTgl = profile.tglBindings[primaryId];
   const [tglTarget, setTglTarget] = useState(existingTgl?.targetKey ?? primaryKey?.label ?? 'SHIFT');
+
+  // 切换选中键或切换配置槽位时，自动刷新 DKS / MT / TGL 表单数据
+  useEffect(() => {
+    setDksActions(existingDks?.actions ? [...existingDks.actions] as [string, string, string, string] : [primaryKey?.label?.toUpperCase() ?? 'W', 'SHIFT', '', '']);
+    setMtTap(existingMt?.tapKey ?? primaryKey?.label?.toUpperCase() ?? 'CAPS');
+    setMtHold(existingMt?.holdKey ?? 'CTRL');
+    setMtDelay(existingMt?.holdDelayMs ?? 180);
+    setTglTarget(existingTgl?.targetKey ?? primaryKey?.label?.toUpperCase() ?? 'SHIFT');
+  }, [primaryId, activeProfileIndex, existingDks, existingMt, existingTgl, primaryKey?.label]);
 
   return (
     <div className="space-y-4">
@@ -88,7 +97,7 @@ export const AdvancedKeyPanel: React.FC = () => {
                     onChange={(e) => setSocdKeyA(Number(e.target.value))}
                     className="w-full rounded-lg border border-white/15 bg-[#222222] px-2.5 py-1.5 text-white"
                   >
-                    {FLASH75_HE_PRO_KEYS.map((k) => (
+                    {physicalKeys.map((k) => (
                       <option key={k.id} value={k.id}>
                         {k.label}
                       </option>
@@ -102,7 +111,7 @@ export const AdvancedKeyPanel: React.FC = () => {
                     onChange={(e) => setSocdKeyB(Number(e.target.value))}
                     className="w-full rounded-lg border border-white/15 bg-[#222222] px-2.5 py-1.5 text-white"
                   >
-                    {FLASH75_HE_PRO_KEYS.map((k) => (
+                    {physicalKeys.map((k) => (
                       <option key={k.id} value={k.id}>
                         {k.label}
                       </option>
@@ -125,8 +134,13 @@ export const AdvancedKeyPanel: React.FC = () => {
                 </select>
               </label>
 
+              {socdKeyA === socdKeyB && (
+                <p className="text-[11px] text-amber-300">按键 A 与按键 B 不能选择同一个按键</p>
+              )}
+
               <div className="flex gap-2 pt-1">
                 <button
+                  disabled={socdKeyA === socdKeyB}
                   onClick={() =>
                     addOrUpdateSocd({
                       id: `socd-${socdKeyA}-${socdKeyB}`,
@@ -136,7 +150,7 @@ export const AdvancedKeyPanel: React.FC = () => {
                       enabled: true,
                     })
                   }
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#c0df16] py-2 font-semibold text-black hover:bg-[#d2f028] transition"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#c0df16] py-2 font-semibold text-black hover:bg-[#d2f028] disabled:opacity-40 transition"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   添加 SOCD 组
@@ -176,7 +190,8 @@ export const AdvancedKeyPanel: React.FC = () => {
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="rounded bg-rose-500/20 px-2 py-0.5 font-mono font-bold text-rose-300">
-                        {KEY_BY_ID.get(b.keyA)?.label} ↔ {KEY_BY_ID.get(b.keyB)?.label}
+                        {physicalKeys.find((k) => k.id === b.keyA)?.label ?? b.keyA} ↔{' '}
+                        {physicalKeys.find((k) => k.id === b.keyB)?.label ?? b.keyB}
                       </span>
                       <span className="text-neutral-400">
                         策略：

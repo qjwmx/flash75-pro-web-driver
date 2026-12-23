@@ -3,7 +3,6 @@ import { Activity, CheckSquare, Crosshair, Layers, Sparkles, Square } from 'luci
 import {
   DEFAULT_MAGNETIC_CONFIG,
   DEFAULT_SPARKLINK_COLORS,
-  FLASH75_HE_PRO_KEYS,
   KEY_BY_CODE,
   KEY_GROUPS,
   SPARKLINK_LIGHT_MODES,
@@ -47,6 +46,7 @@ export const KeyboardCanvas: React.FC = () => {
     isCalibrating,
     calibratedKeyIds,
     calibrationElapsedSec,
+    isRecordingMacro,
     musicActive,
     musicKeyColors,
     selectKey,
@@ -118,6 +118,7 @@ export const KeyboardCanvas: React.FC = () => {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isRecordingMacro) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const keyDef = resolveKeyDef(e);
@@ -135,13 +136,15 @@ export const KeyboardCanvas: React.FC = () => {
       }
 
       const cfg = profile.magnetic[keyDef.id] ?? DEFAULT_MAGNETIC_CONFIG;
+      const effAct = cfg.touchMode === 'global' ? profile.globalMagnetic.actuation : cfg.actuation;
       setLastTestedKeyId(keyDef.id);
       // 校准模式下按到底部模拟 3.5mm (>3.0mm 官方达标阈值)
-      setLiveTravel(keyDef.id, isCalibrating ? 3.5 : Math.max(cfg.actuation + 0.8, 2.8));
+      setLiveTravel(keyDef.id, isCalibrating ? 3.5 : Math.max(effAct + 0.8, 2.8));
       setReactiveGlow((prev) => ({ ...prev, [keyDef.id]: 1 }));
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (isRecordingMacro) return;
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const keyDef = resolveKeyDef(e);
@@ -166,7 +169,7 @@ export const KeyboardCanvas: React.FC = () => {
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
     };
-  }, [profile.magnetic, isCalibrating, dynamicKeyByCode, setLiveTravel, resetAllLiveTravel]);
+  }, [profile.magnetic, profile.globalMagnetic.actuation, isCalibrating, isRecordingMacro, dynamicKeyByCode, setLiveTravel, resetAllLiveTravel]);
 
   const socdKeySet = useMemo(() => {
     const set = new Set<number>();
@@ -182,8 +185,10 @@ export const KeyboardCanvas: React.FC = () => {
   const primarySelectedId = lastTestedKeyId ?? selectedKeyIds[0] ?? 32;
   const primaryKeyDef = physicalKeys[primarySelectedId] ?? physicalKeys[32];
   const primaryMag = profile.magnetic[primarySelectedId] ?? DEFAULT_MAGNETIC_CONFIG;
+  const primaryEffectiveAct =
+    primaryMag.touchMode === 'global' ? profile.globalMagnetic.actuation : primaryMag.actuation;
   const currentTravel = liveTravelMm[primarySelectedId] ?? 0;
-  const isTriggered = currentTravel >= primaryMag.actuation;
+  const isTriggered = currentTravel >= primaryEffectiveAct;
 
   return (
     <section className="rounded-2xl border border-white/10 bg-[#141414] p-4">
@@ -316,10 +321,12 @@ export const KeyboardCanvas: React.FC = () => {
               const isSelected = selectedKeyIds.includes(keyDef.id);
               const isCalibrated = calibratedKeyIds.includes(keyDef.id);
               const mag = profile.magnetic[keyDef.id] ?? DEFAULT_MAGNETIC_CONFIG;
+              const effectiveActuation =
+                mag.touchMode === 'global' ? profile.globalMagnetic.actuation : mag.actuation;
               const mappedLabel = profile.keymapLayer0[keyDef.id] ?? keyDef.label;
               const isRemapped = mappedLabel !== keyDef.label;
               const travel = liveTravelMm[keyDef.id] ?? 0;
-              const pressed = travel >= mag.actuation;
+              const pressed = travel >= effectiveActuation;
 
               const hasSocd = socdKeySet.has(keyDef.id);
               const hasDks = Boolean(profile.dksBindings[keyDef.id]);
@@ -398,12 +405,12 @@ export const KeyboardCanvas: React.FC = () => {
                   // 踏雪无痕(17) / 踏雪寻梅(18) / 镭射穿云(19) / 水波荡漾(20)
                   let fade = pressed ? 1 : reactiveGlow[keyDef.id] ?? 0;
                   if (lMode === 19 && lastTestedKeyId !== null) {
-                    const tested = FLASH75_HE_PRO_KEYS[lastTestedKeyId];
+                    const tested = physicalKeys[lastTestedKeyId];
                     if (tested && tested.row === keyDef.row && (reactiveGlow[lastTestedKeyId] ?? 0) > 0.1) {
                       fade = Math.max(fade, (reactiveGlow[lastTestedKeyId] ?? 0) * 0.75);
                     }
                   } else if ((lMode === 18 || lMode === 20) && lastTestedKeyId !== null) {
-                    const tested = FLASH75_HE_PRO_KEYS[lastTestedKeyId];
+                    const tested = physicalKeys[lastTestedKeyId];
                     if (tested && (reactiveGlow[lastTestedKeyId] ?? 0) > 0.1) {
                       const d = Math.hypot(tested.x - keyDef.x, tested.y - keyDef.y);
                       if (d < 3.2) {
@@ -542,7 +549,7 @@ export const KeyboardCanvas: React.FC = () => {
                           ? profile.keymapFn[keyDef.id]
                             ? `Fn:${profile.keymapFn[keyDef.id]}`
                             : ''
-                          : `${mag.actuation.toFixed(2)}`}
+                          : `${effectiveActuation.toFixed(2)}`}
                       </span>
                       {isCalibrating ? (
                         isCalibrated && (

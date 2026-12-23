@@ -3,6 +3,7 @@ import {
   LightingConfig,
   MagneticKeyConfig,
   PerformanceConfig,
+  PhysicalKeyDef,
   SocdBinding,
 } from '../types/keyboard';
 import { DEFAULT_SPARKLINK_COLORS, DEVICE_SPEC, KEY_BY_ID } from '../devices/flash75HePro';
@@ -124,8 +125,60 @@ function buildOrderPacket(orderType: number, args: number[] = []): Uint8Array {
   return buildSparklinkPacket(KB2_CMD.CMD, [orderType, ...args, 0xff, 0xff]);
 }
 
+const dynamicHidCodeMap = new Map<number, number>();
+
+/** 将真机 defKey() 读出的动态键码同步到协议层 */
+export function syncDynamicHidCodes(keys: PhysicalKeyDef[]): void {
+  dynamicHidCodeMap.clear();
+  for (const k of keys) {
+    dynamicHidCodeMap.set(k.id, k.hidCode);
+  }
+}
+
 function getHidCode(keyId: number): number {
-  return KEY_BY_ID.get(keyId)?.hidCode ?? keyId;
+  return dynamicHidCodeMap.get(keyId) ?? KEY_BY_ID.get(keyId)?.hidCode ?? keyId;
+}
+
+/** 改键面板标签 -> 标准 USB HID Usage ID 映射表 */
+const LABEL_TO_HID_USAGE: Record<string, number> = {
+  A: 0x04, B: 0x05, C: 0x06, D: 0x07, E: 0x08, F: 0x09, G: 0x0a, H: 0x0b,
+  I: 0x0c, J: 0x0d, K: 0x0e, L: 0x0f, M: 0x10, N: 0x11, O: 0x12, P: 0x13,
+  Q: 0x14, R: 0x15, S: 0x16, T: 0x17, U: 0x18, V: 0x19, W: 0x1a, X: 0x1b,
+  Y: 0x1c, Z: 0x1d,
+  '1': 0x1e, '2': 0x1f, '3': 0x20, '4': 0x21, '5': 0x22,
+  '6': 0x23, '7': 0x24, '8': 0x25, '9': 0x26, '0': 0x27,
+  ENTER: 0x28, ESC: 0x29, BACKSPACE: 0x2a, TAB: 0x2b, SPACE: 0x2c,
+  '-': 0x2d, '=': 0x2e, '[': 0x2f, ']': 0x30, '\\': 0x31,
+  ';': 0x33, "'": 0x34, '`': 0x35, ',': 0x36, '.': 0x37, '/': 0x38,
+  CAPS: 0x39, 'CAPS LOCK': 0x39,
+  F1: 0x3a, F2: 0x3b, F3: 0x3c, F4: 0x3d, F5: 0x3e, F6: 0x3f,
+  F7: 0x40, F8: 0x41, F9: 0x42, F10: 0x43, F11: 0x44, F12: 0x45,
+  'PRINT SCREEN': 0x46, PRTSC: 0x46, SCREENSHOT: 0x46,
+  INS: 0x49, INSERT: 0x49, HOME: 0x4a, PGUP: 0x4b,
+  DEL: 0x4c, DELETE: 0x4c, END: 0x4d, PGDN: 0x4e,
+  '→': 0x4f, '←': 0x50, '↓': 0x51, '↑': 0x52,
+  CTRL: 0xe0, 'LEFT CTRL': 0xe0, SHIFT: 0xe1, 'LEFT SHIFT': 0xe1,
+  ALT: 0xe2, 'LEFT ALT': 0xe2, WIN: 0xe3, 'LEFT WIN': 0xe3,
+  'RIGHT CTRL': 0xe4, 'RIGHT SHIFT': 0xe5, 'RIGHT ALT': 0xe6, 'RIGHT WIN': 0xe7,
+  FN: 0xfe,
+  DISABLED: 0x00,
+  // 常见多媒体/鼠标控制扩展码
+  'PLAY/PAUSE': 0xcd, NEXT: 0xb5, PREV: 0xb6, MUTE: 0xe2,
+  'VOL+': 0xe9, 'VOL-': 0xea, CALC: 0x92,
+  MOUSE_L: 0xf1, MOUSE_R: 0xf2, MOUSE_M: 0xf3,
+  WHEEL_UP: 0xf4, WHEEL_DOWN: 0xf5, MOUSE_B4: 0xf6, MOUSE_B5: 0xf7,
+};
+
+export function resolveLabelToHidUsage(label: string): number {
+  const upper = label.trim().toUpperCase();
+  if (upper in LABEL_TO_HID_USAGE) {
+    return LABEL_TO_HID_USAGE[upper];
+  }
+  // 兼容双字符键帽如 "1!" -> "1"
+  if (upper.length === 2 && upper[0] in LABEL_TO_HID_USAGE) {
+    return LABEL_TO_HID_USAGE[upper[0]];
+  }
+  return 0x00;
 }
 
 /** 设备握手同步包 (KB2_CMD_SYNC) */
@@ -335,17 +388,31 @@ export function encodeSetKeymap(
   return encodeKeyLayout(keyId, layer === 0 ? KEY_LAYOUT.Fn0 : KEY_LAYOUT.Fn1, hidUsage);
 }
 
-/** 性能与系统模式设置 (KB2_CMD = 0) */
+/** 单独设置 USB 回报率 (ORDER_TYPE_ROES = 80) */
+export function encodePollingRate(rate: PerformanceConfig['pollingRate']): Uint8Array {
+  const rateCode = rate === 8000 ? 0 : rate === 4000 ? 1 : rate === 2000 ? 2 : 3;
+  return buildOrderPacket(ORDER_TYPE.ROES, [rateCode]);
+}
+
+/** 单独设置系统模式 (Win = 48 / Mac = 49) */
+export function encodeOsMode(osMode: PerformanceConfig['osMode']): Uint8Array {
+  return buildOrderPacket(
+    osMode === 'mac' ? ORDER_TYPE.SET_MAC_MODEL : ORDER_TYPE.SET_WIN_MODEL,
+    [1]
+  );
+}
+
+/** 单独设置锁定 Windows 键 (ORDER_TYPE_LOCK_WIN_KEY = 32) */
+export function encodeWinLock(locked: boolean): Uint8Array {
+  return buildOrderPacket(ORDER_TYPE.LOCK_WIN_KEY, [locked ? 1 : 0]);
+}
+
+/** 性能与系统模式批量设置 (兼容导出) */
 export function encodeSetPerformance(_profileIndex: number, cfg: PerformanceConfig): Uint8Array[] {
-  // Sparklink 回报率编码: 0=8000Hz, 1=4000Hz, 2=2000Hz, 3=1000Hz
-  const rateCode =
-    cfg.pollingRate === 8000 ? 0 : cfg.pollingRate === 4000 ? 1 : cfg.pollingRate === 2000 ? 2 : 3;
   return [
-    buildOrderPacket(ORDER_TYPE.ROES, [rateCode]),
-    buildOrderPacket(
-      cfg.osMode === 'mac' ? ORDER_TYPE.SET_MAC_MODEL : ORDER_TYPE.SET_WIN_MODEL,
-      [1]
-    ),
+    encodePollingRate(cfg.pollingRate),
+    encodeOsMode(cfg.osMode),
+    encodeWinLock(cfg.winLock),
   ];
 }
 

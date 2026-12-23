@@ -23,6 +23,8 @@ import {
   encodeDefKey,
   encodeFactoryReset,
   encodeGetDeviceInfo,
+  encodeOsMode,
+  encodePollingRate,
   encodeRm6x21,
   encodeSaveCustomLighting,
   encodeSetGlobalMagnetic,
@@ -30,15 +32,17 @@ import {
   encodeSetKeymap,
   encodeSetLighting,
   encodeSetMagneticKeyPackets,
-  encodeSetPerformance,
   encodeSetSingleKeyRgb,
   encodeSetSocd,
   encodeSwitchProfile,
   encodeTopDeadSwitch,
+  encodeWinLock,
   HID_USAGE_TABLE,
   hexToBytes,
   parseDefKeyResponse,
   parseRm6x21Travel3Rows,
+  resolveLabelToHidUsage,
+  syncDynamicHidCodes,
 } from '../hid/protocol';
 import { IKeyboardTransport, MockHidTransport, WebHidTransport } from '../hid/transport';
 import {
@@ -285,30 +289,59 @@ function normalizeLighting(raw: Partial<LightingConfig> & { effect?: string; pri
   };
 }
 
+function normalizeProfile(raw: Partial<KeyboardProfile>, fallbackId: number): KeyboardProfile {
+  const normalizedMag: Record<number, MagneticKeyConfig> = {};
+  FLASH75_HE_PRO_KEYS.forEach((k) => {
+    const old = raw.magnetic?.[k.id];
+    normalizedMag[k.id] = {
+      ...DEFAULT_MAGNETIC_CONFIG,
+      ...old,
+      touchMode: old?.touchMode ?? (old?.rtEnabled ? 'rt' : 'global'),
+      axisId: typeof old?.axisId === 'number' ? old.axisId : 0,
+    };
+  });
+  const lighting = normalizeLighting(raw.lighting || {});
+  const perfSleep =
+    typeof raw.performance?.sleepMinutes === 'number'
+      ? raw.performance.sleepMinutes
+      : lighting.sleepDelay;
+
+  return {
+    id: typeof raw.id === 'number' ? raw.id : fallbackId,
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : `配置 ${fallbackId + 1}`,
+    globalMagnetic: { ...DEFAULT_GLOBAL_MAGNETIC, ...(raw.globalMagnetic || {}) },
+    magnetic: normalizedMag,
+    keymapLayer0: { ...buildDefaultKeymapLayer0(), ...(raw.keymapLayer0 || {}) },
+    keymapFn: { ...buildDefaultKeymapFn(), ...(raw.keymapFn || {}) },
+    socdBindings: Array.isArray(raw.socdBindings) ? raw.socdBindings : [],
+    dksBindings: raw.dksBindings && typeof raw.dksBindings === 'object' ? raw.dksBindings : {},
+    mtBindings: raw.mtBindings && typeof raw.mtBindings === 'object' ? raw.mtBindings : {},
+    tglBindings: raw.tglBindings && typeof raw.tglBindings === 'object' ? raw.tglBindings : {},
+    lighting: { ...lighting, sleepDelay: perfSleep },
+    performance: {
+      pollingRate:
+        raw.performance?.pollingRate === 1000 ||
+        raw.performance?.pollingRate === 2000 ||
+        raw.performance?.pollingRate === 4000 ||
+        raw.performance?.pollingRate === 8000
+          ? raw.performance.pollingRate
+          : 8000,
+      osMode: raw.performance?.osMode === 'mac' ? 'mac' : 'win',
+      winLock: Boolean(raw.performance?.winLock),
+      sleepMinutes: perfSleep,
+      highPrecisionMode: raw.performance?.highPrecisionMode ?? true,
+    },
+    macros: Array.isArray(raw.macros) ? raw.macros : [],
+  };
+}
+
 function loadSavedProfiles(): KeyboardProfile[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialProfiles();
-    const parsed = JSON.parse(raw) as KeyboardProfile[];
+    const parsed = JSON.parse(raw) as Partial<KeyboardProfile>[];
     if (Array.isArray(parsed) && parsed.length === 4) {
-      return parsed.map((p) => {
-        const normalizedMag: Record<number, MagneticKeyConfig> = {};
-        FLASH75_HE_PRO_KEYS.forEach((k) => {
-          const old = p.magnetic?.[k.id];
-          normalizedMag[k.id] = {
-            ...DEFAULT_MAGNETIC_CONFIG,
-            ...old,
-            touchMode: old?.touchMode ?? (old?.rtEnabled ? 'rt' : 'global'),
-            axisId: typeof old?.axisId === 'number' ? old.axisId : 0,
-          };
-        });
-        return {
-          ...p,
-          globalMagnetic: { ...DEFAULT_GLOBAL_MAGNETIC, ...(p.globalMagnetic || {}) },
-          magnetic: normalizedMag,
-          lighting: normalizeLighting(p.lighting || {}),
-        };
-      });
+      return parsed.map((p, idx) => normalizeProfile(p || {}, idx));
     }
   } catch {
     // ignore storage errors
@@ -357,12 +390,15 @@ interface KeyboardState {
   musicBands: number[];
   musicKeyColors: Record<number, string>;
   musicError: string | null;
+  /** 正在录制宏（录制期间暂停画布全局按键拦截） */
+  isRecordingMacro: boolean;
   /** 诊断抽屉开关 */
   debuggerOpen: boolean;
   logs: HidLogEntry[];
 
   // Actions
   setActiveTab: (tab: DriverTab) => void;
+  setIsRecordingMacro: (recording: boolean) => void;
   setDebuggerOpen: (open: boolean) => void;
   clearLogs: () => void;
   addLog: (direction: HidLogEntry['direction'], summary: string, hex?: string) => void;
@@ -453,6 +489,26 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
     });
   };
 
+  const stopBackgroundActivities = () => {
+    if (calibrationTimerId) {
+      window.clearInterval(calibrationTimerId);
+      calibrationTimerId = null;
+    }
+    if (calibrationPollId) {
+      window.clearInterval(calibrationPollId);
+      calibrationPollId = null;
+    }
+    musicEngine.stop();
+    musicPushing = false;
+    set({
+      isCalibrating: false,
+      liveTravelMm: {},
+      musicActive: false,
+      musicBands: new Array(16).fill(0),
+      musicKeyColors: {},
+    });
+  };
+
   return {
     activeTab: 'magnetic',
     connectionMode: 'disconnected',
@@ -473,15 +529,18 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
     musicBands: new Array(16).fill(0),
     musicKeyColors: {},
     musicError: null,
+    isRecordingMacro: false,
     debuggerOpen: false,
     logs: [],
 
     setActiveTab: (tab) => set({ activeTab: tab }),
+    setIsRecordingMacro: (recording) => set({ isRecordingMacro: recording }),
     setDebuggerOpen: (open) => set({ debuggerOpen: open }),
     clearLogs: () => set({ logs: [] }),
     addLog: pushLog,
 
     connectMock: async () => {
+      stopBackgroundActivities();
       if (activeTransport) {
         await activeTransport.disconnect();
       }
@@ -498,10 +557,12 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
 
     connectWebHid: async (strictFilter = false) => {
       try {
+        stopBackgroundActivities();
         if (activeTransport) {
           await activeTransport.disconnect();
         }
         const transport = new WebHidTransport(pushLog, () => {
+          stopBackgroundActivities();
           activeTransport = null;
           set({ connectionMode: 'disconnected', deviceInfo: null });
         });
@@ -554,21 +615,23 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
             syncedLayer0[k.id] = k.label;
           });
 
+          syncDynamicHidCodes(syncedKeys);
           set({ physicalKeys: syncedKeys });
           updateCurrentProfile((p) => ({
             ...p,
             keymapLayer0: { ...p.keymapLayer0, ...syncedLayer0 },
           }));
-          pushLog('INFO', `已自动同步真机键位矩阵 (${totalDetected} 颗实体键已与固件 6x21 行列对齐)`);
+          pushLog('INFO', `已自动同步真机键位布局（共识别 ${totalDetected} 颗实体按键）`);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        pushLog('WARN', `WebHID 连接失败: ${msg}`);
+        pushLog('WARN', `连接实体键盘失败: ${msg}`);
         set({ connectionError: msg });
       }
     },
 
     disconnect: async () => {
+      stopBackgroundActivities();
       if (activeTransport) {
         await activeTransport.disconnect();
         activeTransport = null;
@@ -578,20 +641,23 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
 
     sendRawHex: async (hex, reportId) => {
       if (!activeTransport || !activeTransport.isConnected) {
-        pushLog('WARN', '请先连接实体键盘或虚拟设备再发送报文');
+        pushLog('WARN', '请先连接实体键盘或演示设备再发送指令');
         return;
       }
       try {
         const bytes = hexToBytes(hex);
-        await activeTransport.sendPacket(bytes, '手动发送 Raw Hex 报文', reportId);
+        await activeTransport.sendPacket(bytes, '手动发送十六进制指令', reportId);
       } catch (err) {
-        pushLog('WARN', `报文解析失败: ${err instanceof Error ? err.message : String(err)}`);
+        pushLog('WARN', `指令解析失败: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
 
     switchProfile: (index) => {
+      if (get().musicActive || get().isCalibrating) {
+        stopBackgroundActivities();
+      }
       set({ activeProfileIndex: index });
-      activeTransport?.sendPacket(encodeSwitchProfile(index), `切换板载配置 Profile ${index + 1}`);
+      activeTransport?.sendPacket(encodeSwitchProfile(index), `切换至板载配置 ${index + 1}`);
     },
 
     selectKey: (keyId, multi = false) => {
@@ -887,11 +953,20 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
     },
 
     removeSocd: (id) => {
+      const { activeProfileIndex, profiles } = get();
+      const target = profiles[activeProfileIndex].socdBindings.find((b) => b.id === id);
+      const targetIdx = profiles[activeProfileIndex].socdBindings.findIndex((b) => b.id === id);
+      if (target) {
+        activeTransport?.sendPacket(
+          encodeSetSocd(activeProfileIndex, { ...target, enabled: false }, Math.max(0, targetIdx)),
+          '停用并移除 SOCD 急停组'
+        );
+      }
       updateCurrentProfile((p) => ({
         ...p,
         socdBindings: p.socdBindings.filter((b) => b.id !== id),
       }));
-      pushLog('INFO', `已移除 SOCD 绑定 (${id})`);
+      pushLog('INFO', '已移除 SOCD 绑定');
     },
 
     setDksBinding: (binding) => {
@@ -950,9 +1025,10 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
         }
         return { ...p, keymapFn: { ...p.keymapFn, [keyId]: targetLabel } };
       });
+      const hidUsage = resolveLabelToHidUsage(targetLabel);
       activeTransport?.sendPacket(
-        encodeSetKeymap(activeProfileIndex, layer, keyId, targetLabel.charCodeAt(0) || 0),
-        `写入改键: Layer ${layer} 键#${keyId} -> ${targetLabel}`
+        encodeSetKeymap(activeProfileIndex, layer, keyId, hidUsage),
+        `写入改键：${layer === 0 ? '主按键层' : 'Fn 组合层'} 键#${keyId} -> ${targetLabel} (0x${hidUsage.toString(16).padStart(2, '0')})`
       );
     },
 
@@ -974,6 +1050,10 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       updateCurrentProfile((p) => ({
         ...p,
         lighting: { ...p.lighting, ...patch },
+        performance:
+          patch.sleepDelay !== undefined
+            ? { ...p.performance, sleepMinutes: patch.sleepDelay }
+            : p.performance,
       }));
       const nextLighting = get().profiles[activeProfileIndex].lighting;
       if (nextLighting.mode === 999) {
@@ -1107,14 +1187,39 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
       updateCurrentProfile((p) => ({
         ...p,
         performance: { ...p.performance, ...patch },
+        lighting:
+          patch.sleepMinutes !== undefined
+            ? { ...p.lighting, sleepDelay: patch.sleepMinutes }
+            : p.lighting,
       }));
-      const nextPerf = get().profiles[activeProfileIndex].performance;
-      encodeSetPerformance(activeProfileIndex, nextPerf).forEach((pkt) => {
+      const updatedProfile = get().profiles[activeProfileIndex];
+      const nextPerf = updatedProfile.performance;
+
+      // 仅按实际改动字段按需下发，避免勾选开关时误发回报率引起键盘重启
+      if (patch.pollingRate !== undefined) {
         activeTransport?.sendPacket(
-          pkt,
-          `更新性能参数: ${nextPerf.pollingRate}Hz / ${nextPerf.osMode.toUpperCase()}`
+          encodePollingRate(nextPerf.pollingRate),
+          `更新 USB 回报率：${nextPerf.pollingRate}Hz`
         );
-      });
+      }
+      if (patch.osMode !== undefined) {
+        activeTransport?.sendPacket(
+          encodeOsMode(nextPerf.osMode),
+          `切换系统布局：${nextPerf.osMode === 'mac' ? 'macOS' : 'Windows'}`
+        );
+      }
+      if (patch.winLock !== undefined) {
+        activeTransport?.sendPacket(
+          encodeWinLock(nextPerf.winLock),
+          `锁定 Windows 键：${nextPerf.winLock ? '开启' : '关闭'}`
+        );
+      }
+      if (patch.sleepMinutes !== undefined && updatedProfile.lighting.mode !== 999) {
+        activeTransport?.sendPacket(
+          encodeSetLighting(activeProfileIndex, updatedProfile.lighting),
+          `更新无操作灯光休眠：${nextPerf.sleepMinutes === 0 ? '永不休眠' : `${nextPerf.sleepMinutes} 分钟`}`
+        );
+      }
     },
 
     upsertMacro: (macro) => {
@@ -1151,15 +1256,11 @@ export const useKeyboardStore = create<KeyboardState>((set, get) => {
     importProfileJson: (jsonStr) => {
       try {
         const parsed = JSON.parse(jsonStr);
-        const imported = (parsed.profile ?? parsed) as KeyboardProfile;
-        if (!imported || !imported.magnetic || !imported.lighting) {
+        const imported = (parsed.profile ?? parsed) as Partial<KeyboardProfile>;
+        if (!imported || typeof imported !== 'object' || (!imported.magnetic && !imported.lighting)) {
           return { ok: false, message: 'JSON 格式不符合 VGN 闪电75 HE Pro 配置文件规范' };
         }
-        updateCurrentProfile((current) => ({
-          ...current,
-          ...imported,
-          id: current.id,
-        }));
+        updateCurrentProfile((current) => normalizeProfile(imported, current.id));
         pushLog('INFO', `已成功导入配置文件: ${imported.name || '自定义配置'}`);
         return { ok: true, message: '导入成功，已应用到当前板载配置槽位' };
       } catch (err) {

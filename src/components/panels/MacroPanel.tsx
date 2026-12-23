@@ -4,7 +4,13 @@ import { useKeyboardStore } from '../../store/useKeyboardStore';
 import { MacroDef, MacroStep } from '../../types/keyboard';
 
 export const MacroPanel: React.FC = () => {
-  const { profiles, activeProfileIndex, upsertMacro, deleteMacro } = useKeyboardStore();
+  const {
+    profiles,
+    activeProfileIndex,
+    upsertMacro,
+    deleteMacro,
+    setIsRecordingMacro,
+  } = useKeyboardStore();
   const macros = profiles[activeProfileIndex].macros;
 
   const [selectedId, setSelectedId] = useState<string>(macros[0]?.id ?? '');
@@ -12,6 +18,22 @@ export const MacroPanel: React.FC = () => {
   const [repeatMode, setRepeatMode] = useState<MacroDef['repeatMode']>(macros[0]?.repeatMode ?? 'once');
   const [steps, setSteps] = useState<MacroStep[]>(macros[0]?.steps ?? []);
   const [recording, setRecording] = useState(false);
+
+  // 切换配置槽位时自动同步宏列表与右侧编辑区
+  useEffect(() => {
+    const first = macros[0];
+    setSelectedId(first?.id ?? '');
+    setName(first?.name ?? '新建游戏宏');
+    setRepeatMode(first?.repeatMode ?? 'once');
+    setSteps(first?.steps ?? []);
+    setRecording(false);
+  }, [activeProfileIndex]);
+
+  // 同步录制状态到全局，避免画布拦截录制按键；组件卸载时自动恢复
+  useEffect(() => {
+    setIsRecordingMacro(recording);
+    return () => setIsRecordingMacro(false);
+  }, [recording, setIsRecordingMacro]);
 
   const loadMacro = (m: MacroDef) => {
     setSelectedId(m.id);
@@ -34,7 +56,10 @@ export const MacroPanel: React.FC = () => {
     let lastTime = performance.now();
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       e.preventDefault();
+      e.stopPropagation();
       const now = performance.now();
       const delayMs = Math.max(5, Math.min(2000, Math.round(now - lastTime)));
       lastTime = now;
@@ -49,8 +74,8 @@ export const MacroPanel: React.FC = () => {
       ]);
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [recording]);
 
   const handleSave = () => {
@@ -98,6 +123,15 @@ export const MacroPanel: React.FC = () => {
                 onClick={(e) => {
                   e.stopPropagation();
                   deleteMacro(m.id);
+                  if (selectedId === m.id) {
+                    const remaining = macros.filter((item) => item.id !== m.id);
+                    const next = remaining[0];
+                    setSelectedId(next?.id ?? '');
+                    setName(next?.name ?? '新建游戏宏');
+                    setRepeatMode(next?.repeatMode ?? 'once');
+                    setSteps(next?.steps ?? []);
+                    setRecording(false);
+                  }
                 }}
                 className="rounded p-1 text-neutral-500 hover:bg-rose-500/20 hover:text-rose-400"
               >

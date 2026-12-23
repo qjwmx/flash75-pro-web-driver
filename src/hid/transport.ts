@@ -146,8 +146,11 @@ export class WebHidTransport implements IKeyboardTransport {
   private handleGlobalDisconnect = (event: HIDConnectionEvent) => {
     if (this.device && event.device === this.device) {
       this.onLog('WARN', `检测到硬件断开: ${this.device.productName}`);
+      this.device.removeEventListener('inputreport', this.handleInputReport);
+      navigator.hid?.removeEventListener('disconnect', this.handleGlobalDisconnect as EventListener);
       this.device = null;
       this.info = null;
+      this.waitingResolvers.length = 0;
       this.onDisconnectCb?.();
     }
   };
@@ -222,6 +225,8 @@ export class WebHidTransport implements IKeyboardTransport {
   }
 
   async disconnect(): Promise<void> {
+    navigator.hid?.removeEventListener('disconnect', this.handleGlobalDisconnect as EventListener);
+    this.waitingResolvers.length = 0;
     if (this.device) {
       this.device.removeEventListener('inputreport', this.handleInputReport);
       if (this.device.opened) {
@@ -229,23 +234,40 @@ export class WebHidTransport implements IKeyboardTransport {
       }
       this.device = null;
       this.info = null;
-      this.onLog('INFO', '已断开实体键盘 WebHID 连接');
+      this.onLog('INFO', '已断开实体键盘连接');
     }
   }
 
-  private waitOneResponse(timeoutMs = 350): Promise<Uint8Array | null> {
-    return new Promise<Uint8Array | null>((resolve) => {
-      const resolver = (data: Uint8Array) => {
+  private waitOneResponse(timeoutMs = 350): { promise: Promise<Uint8Array | null>; cancel: () => void } {
+    let cancelFn = () => undefined;
+    const promise = new Promise<Uint8Array | null>((resolve) => {
+      let settled = false;
+      const cleanup = () => {
         window.clearTimeout(timer);
+        const idx = this.waitingResolvers.indexOf(resolver);
+        if (idx !== -1) this.waitingResolvers.splice(idx, 1);
+      };
+      const resolver = (data: Uint8Array) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
         resolve(data);
       };
       const timer = window.setTimeout(() => {
-        const idx = this.waitingResolvers.indexOf(resolver);
-        if (idx !== -1) this.waitingResolvers.splice(idx, 1);
+        if (settled) return;
+        settled = true;
+        cleanup();
         resolve(null);
       }, timeoutMs);
+      cancelFn = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(null);
+      };
       this.waitingResolvers.push(resolver);
     });
+    return { promise, cancel: cancelFn };
   }
 
   sendPacket(
@@ -261,23 +283,24 @@ export class WebHidTransport implements IKeyboardTransport {
       const rid = overrideReportId ?? this.reportId;
       this.onLog(
         'TX',
-        `${summary} (id=0x${rid.toString(16)})`,
+        `${summary}`,
         bytesToHex(packet.slice(0, 24)) + (packet.length > 24 ? ' ...' : '')
       );
 
-      const responsePromise = this.waitOneResponse(400);
+      const waiter = this.waitOneResponse(400);
 
       try {
         await this.device.sendReport(rid, packet as unknown as BufferSource);
       } catch (err) {
+        waiter.cancel();
         this.onLog(
           'WARN',
-          `sendReport 异常: ${err instanceof Error ? err.message : String(err)}`
+          `发送指令异常: ${err instanceof Error ? err.message : String(err)}`
         );
         return null;
       }
 
-      const resp = await responsePromise;
+      const resp = await waiter.promise;
       if (resp) {
         this.onLog(
           'RX',
@@ -315,13 +338,14 @@ export class WebHidTransport implements IKeyboardTransport {
       if (!silentLog) {
         this.onLog('TX', summary, bytesToHex(packet.slice(0, 12)));
       }
-      const promises = Array.from({ length: expectedCount }, () => this.waitOneResponse(350));
+      const waiters = Array.from({ length: expectedCount }, () => this.waitOneResponse(350));
       try {
         await this.device.sendReport(this.reportId, packet as unknown as BufferSource);
       } catch {
+        waiters.forEach((w) => w.cancel());
         return [];
       }
-      const results = await Promise.all(promises);
+      const results = await Promise.all(waiters.map((w) => w.promise));
       return results.filter((r): r is Uint8Array => r !== null);
     };
     const next = this.queue.then(task, task);
