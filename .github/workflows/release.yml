@@ -1,0 +1,65 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Package release archives
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p release-win release-out
+          cp -r dist release-win/dist
+          cp release-assets/启动驱动.bat release-win/
+          cp release-assets/start-server.ps1 release-win/
+          cp release-assets/使用说明.txt release-win/
+
+          (cd release-win && zip -r "../release-out/flash75-pro-web-driver-${RELEASE_TAG}-win.zip" .)
+          (cd dist && zip -r "../release-out/flash75-pro-web-driver-${RELEASE_TAG}-dist.zip" .)
+          ls -lh release-out/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: VGN 闪电75 HE Pro 网页驱动 ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          body: |
+            ### 发行包说明
+            - **`*-win.zip`**（推荐）：Windows 开箱即用版，解压后双击 **`启动驱动.bat`** 即可在 Chrome / Edge 中打开使用，无需安装任何运行环境。
+            - **`*-dist.zip`**：纯静态构建产物，适合直接部署到 Nginx / Vercel / Cloudflare Pages / GitHub Pages。
+
+            > 提示：连接实体键盘请使用有线模式，并在连接前关闭其他占用键盘通道的驱动页面。
+          files: |
+            release-out/*.zip
